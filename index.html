@@ -1,0 +1,166 @@
+import pygame
+import random
+import sys
+
+# Screen dimensions
+SCREEN_WIDTH = 800
+SCREEN_HEIGHT = 600
+
+# Colors
+BLACK = (0, 0, 0)
+WHITE = (255, 255, 255)
+GREEN = (0, 255, 0)
+
+# Initialize Pygame
+pygame.init()
+screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+pygame.display.set_caption("Ben 10 Alien Scroll")
+clock = pygame.time.Clock()
+
+# Set up text font
+font = pygame.font.Font(None, 36)
+
+# Image paths - *REPLACE THESE WITH THE ACTUAL PATHS TO YOUR IMAGES*
+# IMPORTANT: Make sure the image files are in the same directory as this script, or provide full paths.
+IMAGE_PATHS = [
+    "grey_matter.png",  # Should be the image from image_0.png
+    "four_arms.png",    # Should be the image from image_1.png
+    "heatblast.png",
+    "diamondhead.png",
+    "wildmutt.png",
+    "xlr8.png",
+    "upgrade.png",
+    "stinkfly.png",
+    "ghostfreak.png",
+    "ripjaws.png",
+]
+
+# Character class for individual aliens
+class AlienCharacter:
+    def __init__(self, image_path, name, y_pos):
+        self.image_path = image_path
+        self.name = name
+        self.y_pos = y_pos
+        self.load_image()
+
+    def load_image(self):
+        try:
+            self.image = pygame.image.load(self.image_path)
+            # Center the image horizontally
+            self.rect = self.image.get_rect()
+            self.rect.centerx = SCREEN_WIDTH // 2
+            self.rect.top = self.y_pos
+        except FileNotFoundError:
+            # Handle cases where image is not found (print error and use placeholder)
+            print(f"Error: Could not load image {self.image_path}. Check file path.")
+            self.image = pygame.Surface((150, 150))
+            self.image.fill((100, 100, 100)) # Placeholder color
+            self.rect = self.image.get_rect()
+            self.rect.centerx = SCREEN_WIDTH // 2
+            self.rect.top = self.y_pos
+
+    def draw(self):
+        # Only draw if the image is within the screen bounds
+        if self.rect.bottom > 0 and self.rect.top < SCREEN_HEIGHT:
+            screen.blit(self.image, self.rect)
+            
+            # Display the alien's name
+            name_text = font.render(self.name, True, WHITE)
+            name_rect = name_text.get_rect()
+            name_rect.centerx = SCREEN_WIDTH // 2
+            name_rect.top = self.rect.bottom + 10
+            screen.blit(name_text, name_rect)
+
+# List to hold all alien objects
+all_aliens = []
+y_offset = 50  # Initial vertical spacing
+spacing = 250 # Distance between aliens
+
+# Load the aliens, using images from the list
+# The first two use the user's specific images
+all_aliens.append(AlienCharacter(IMAGE_PATHS[0], "Grey Matter", y_offset))
+y_offset += spacing
+all_aliens.append(AlienCharacter(IMAGE_PATHS[1], "Four Arms", y_offset))
+y_offset += spacing
+
+# Add the rest of the aliens from the catalog
+alien_names = ["Heatblast", "Diamondhead", "Wildmutt", "XLR8", "Upgrade", "Stinkfly", "Ghostfreak", "Ripjaws"]
+for i in range(2, 10):
+    if i < len(IMAGE_PATHS):
+        all_aliens.append(AlienCharacter(IMAGE_PATHS[i], alien_names[i-2], y_offset))
+        y_offset += spacing
+
+# Add extra aliens for a truly infinite scroll
+# Re-use names and generate placeholder images
+for i in range(10):
+    name = random.choice(alien_names)
+    # Create a unique-ish placeholder path to test the missing image handler
+    placeholder_path = f"alien_placeholder_{i}.png"
+    all_aliens.append(AlienCharacter(placeholder_path, f"{name} (extra)", y_offset))
+    y_offset += spacing
+
+# Load a generic alien image for extra aliens
+# Create a small green silhouette placeholder
+generic_alien = pygame.Surface((100, 100))
+generic_alien.fill(BLACK)
+pygame.draw.rect(generic_alien, GREEN, [25, 25, 50, 50], 0)
+pygame.draw.circle(generic_alien, GREEN, (50, 25), 25, 0)
+generic_alien_path = "generic_alien.png"
+pygame.image.save(generic_alien, generic_alien_path)
+
+# Correct the paths and load generic images for the placeholders
+for alien in all_aliens[10:]:
+    alien.image_path = generic_alien_path
+    alien.load_image()
+
+scroll_speed = 5
+running = True
+current_y_offset = 0
+
+# Game loop
+while running:
+    # Handle events
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+        if event.type == pygame.MOUSEBUTTONDOWN:
+            if event.button == 4:  # Scroll wheel up
+                current_y_offset += 20
+            elif event.button == 5:  # Scroll wheel down
+                current_y_offset -= 20
+
+    # Smooth infinite scroll
+    # Adjust alien positions based on current_y_offset
+    for alien in all_aliens:
+        alien.rect.top = alien.y_pos + current_y_offset
+
+        # Check if the alien has scrolled off the screen
+        if alien.rect.bottom < 0:
+            # Move it to the bottom of the list for infinite scroll
+            max_y = max(a.rect.bottom for a in all_aliens)
+            alien.y_pos = max_y - current_y_offset + spacing
+            alien.rect.top = alien.y_pos + current_y_offset
+        elif alien.rect.top > SCREEN_HEIGHT + 1000: # Limit scroll distance
+             current_y_offset = -500 # Reset if scrolling too far up
+
+    # Clear screen
+    screen.fill(BLACK)
+
+    # Draw a header
+    header_text = font.render("BEN 10 ALIEN CATALOG", True, GREEN)
+    header_rect = header_text.get_rect()
+    header_rect.centerx = SCREEN_WIDTH // 2
+    header_rect.top = 10
+    screen.blit(header_text, header_rect)
+
+    # Draw all visible aliens
+    for alien in all_aliens:
+        alien.draw()
+
+    # Update display
+    pygame.display.flip()
+    clock.tick(60)
+
+# Clean up
+pygame.quit()
+sys.exit()
